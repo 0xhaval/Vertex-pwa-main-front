@@ -79,6 +79,146 @@ export default function ApiTest() {
     }
   };
 
+  const testUserOrders = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.testUserOrders();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const testSimpleFunction = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.simpleTestFunction();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const testWhitelist = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.testWhitelist();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const testSession = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.checkSession();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const testVertexOrders = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.testVertexOrders();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const testOrderCreation = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.testOrderCreation();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const listCustomers = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.listCustomers();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const createTestOrder = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.createTestOrder();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const testApiConnectivity = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.testApiConnectivity();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getAllVertexOrders = async () => {
+    setIsLoading(true);
+    setTestResult('');
+    
+    try {
+      const result = await apiService.getAllVertexOrders();
+      setTestResult(JSON.stringify(result, null, 2));
+    } catch (error) {
+      setTestResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const checkUser = async () => {
     setIsLoading(true);
     setTestResult('');
@@ -148,6 +288,88 @@ export default function ApiTest() {
             >
               {isLoading ? 'Testing...' : 'Test Ping (Simple)'}
             </Button>
+
+            <Button 
+              onClick={testUserOrders} 
+              disabled={isLoading}
+              className="w-full"
+              variant="outline"
+            >
+              {isLoading ? 'Testing...' : 'Test User Orders API'}
+            </Button>
+
+                            <Button
+                  onClick={testSimpleFunction}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Testing...' : 'Test Simple Function'}
+                </Button>
+                <Button
+                  onClick={testWhitelist}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Testing...' : 'Test Whitelist'}
+                </Button>
+                <Button
+                  onClick={testVertexOrders}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Testing...' : 'Test Vertex Orders'}
+                </Button>
+                <Button
+                  onClick={testOrderCreation}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Testing...' : 'Test Order Creation'}
+                </Button>
+                <Button
+                  onClick={listCustomers}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Loading...' : 'List Customers'}
+                </Button>
+                <Button
+                  onClick={createTestOrder}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Creating...' : 'Create Test Order'}
+                </Button>
+                <Button
+                  onClick={testApiConnectivity}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Testing...' : 'Test API Connectivity'}
+                </Button>
+                <Button
+                  onClick={getAllVertexOrders}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Loading...' : 'Get All Vertex Orders'}
+                </Button>
+                <Button
+                  onClick={testSession}
+                  disabled={isLoading}
+                  className="w-full"
+                  variant="outline"
+                >
+                  {isLoading ? 'Testing...' : 'Test Session'}
+                </Button>
 
             <Button 
               onClick={checkUser} 

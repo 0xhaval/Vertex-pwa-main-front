@@ -5,14 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowRight } from 'lucide-react';
 import ToothDetailsPopup from './ToothDetailsPopup';
+import { apiService } from '@/lib/api';
 
 interface TeethSelectionPageProps {
   onBack: () => void;
   onNext: (teethData: any) => void;
+  onOrderCreated: (orderData: any) => void;
   formData: any;
 }
 
-export default function TeethSelectionPage({ onBack, onNext, formData }: TeethSelectionPageProps) {
+export default function TeethSelectionPage({ onBack, onNext, onOrderCreated, formData }: TeethSelectionPageProps) {
   const [selectedTeeth, setSelectedTeeth] = useState<Set<number>>(new Set());
   const [showPopup, setShowPopup] = useState(false);
 
@@ -34,9 +36,67 @@ export default function TeethSelectionPage({ onBack, onNext, formData }: TeethSe
     }
   };
 
-  const handleToothDetailsSubmit = (details: any) => {
+  const handleToothDetailsSubmit = async (details: any) => {
     setShowPopup(false);
-    onNext({ selectedTeeth: Array.from(selectedTeeth), details });
+    
+    try {
+      // Prepare the order data
+      const orderData = {
+        dentist_name: formData.selectedDoctor || formData.dentist_name,
+        patient_name: formData.patientName,
+        gender: formData.gender,
+        age: formData.age,
+        vita_3d_master: formData.visaMaster,
+        vita_classical: formData.visaClassical,
+        is_digital: formData.isDigitalFile,
+        send_dsd: formData.sendDSD,
+        note: formData.notes || '',
+        tooth_history_log: Array.from(selectedTeeth).map(toothNumber => ({
+          tooth_name: toothNumber.toString(),
+          tooth_description: details.description || '',
+          tooth_status: 'Active',
+          product_type: details.productType || 'Dental',
+          pfm_laser: details.pfmLaser ? 1 : 0,
+          tempoary: details.temporary ? 1 : 0,
+          inlay_and_onlay: details.inlayOnlay ? 1 : 0,
+          zircon_facing_e_max: details.zirconFacingEMax ? 1 : 0,
+          zircon_full_anatomy: details.zirconFullAnatomy ? 1 : 0,
+          zircon_layered: details.zirconLayered ? 1 : 0,
+          zircon_prettau_anterior: details.zirconPrettauAnterior ? 1 : 0,
+          e_max_press: details.eMaxPress ? 1 : 0,
+          e_max_suprem: details.eMaxSuprem ? 1 : 0,
+          ortho_retainer: details.orthoRetainer ? 1 : 0,
+          night_guard: details.nightGuard ? 1 : 0,
+          post_and_core: details.postAndCore ? 1 : 0,
+          patient_name: formData.patientName,
+          nd_shade_guide: details.shadeGuide || ''
+        }))
+      };
+
+      console.log('Sending order data:', orderData);
+      
+      // Send to API
+      const response = await apiService.insertVertexOrder(orderData);
+      console.log('API response:', response);
+      
+      if (response && response.message && response.message.name) {
+        // Order created successfully
+        onOrderCreated({
+          orderName: response.message.name,
+          orderData: orderData,
+          selectedTeeth: Array.from(selectedTeeth),
+          details: details
+        });
+      } else {
+        console.error('Failed to create order:', response);
+        // Fallback to old behavior
+        onNext({ selectedTeeth: Array.from(selectedTeeth), details });
+      }
+    } catch (error) {
+      console.error('Error creating order:', error);
+      // Fallback to old behavior
+      onNext({ selectedTeeth: Array.from(selectedTeeth), details });
+    }
   };
 
   const getToothFill = (toothNumber: number) => {

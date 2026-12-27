@@ -40,13 +40,34 @@ import {
   UserPlus
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { apiService } from '@/lib/api';
 
 interface HomeScreenProps {
   onLogout: () => void;
 }
 
+const formatIQD = (value: number | string) => {
+  const amount = Number(value) || 0;
+  try {
+    return new Intl.NumberFormat('ar-IQ', {
+      style: 'currency',
+      currency: 'IQD',
+      maximumFractionDigits: 0,
+      minimumFractionDigits: 0
+    }).format(amount);
+  } catch {
+    return `IQD ${Math.round(amount).toLocaleString('ar-IQ')}`;
+  }
+};
+
 export default function HomeScreen({ onLogout }: HomeScreenProps) {
-  const { logout } = useAuth();
+  const { logout, user, loading } = useAuth();
+  
+  // Debug: Log user data
+  useEffect(() => {
+    console.log('HomeScreen - User data:', user);
+  }, [user]);
+  
   const [isSliderOpen, setIsSliderOpen] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -56,12 +77,16 @@ export default function HomeScreen({ onLogout }: HomeScreenProps) {
   const [showSignOutDialog, setShowSignOutDialog] = useState(false);
   const [userRole, setUserRole] = useState<'doctor' | 'employee'>('doctor'); // Role switcher for testing
   const [currentView, setCurrentView] = useState<'home' | 'notifications' | 'newOrder' | 'teethSelection' | 'orderCreated' | 'shopping' | 'cart' | 'ordersList' | 'orderDetails' | 'payments' | 'profile' | 'patientSearch' | 'punchInOut' | 'leads' | 'paymentEntry'>('home');
+  
+  // State for user orders
+  const [userOrders, setUserOrders] = useState<any[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
 
   // Banner slides data
   const bannerSlides = [
     {
       id: 1,
-      title: 'مرحباً بك في Vertex',
+      title: loading ? 'مرحباً بك في Vertex' : (user?.full_name ? `مرحباً بك ${user.full_name} في Vertex` : 'مرحباً بك في Vertex'),
       subtitle: 'نظام إدارة طبي متطور',
       bgColor: 'from-indigo-600 to-purple-600',
       image: 'https://images.pexels.com/photos/4173251/pexels-photo-4173251.jpeg?auto=compress&cs=tinysrgb&w=800'
@@ -181,7 +206,144 @@ export default function HomeScreen({ onLogout }: HomeScreenProps) {
     setUserRole(prev => prev === 'doctor' ? 'employee' : 'doctor');
   };
 
-  const handleOrderCreated = () => {
+  // Fetch user orders
+  const fetchUserOrders = async () => {
+    if (!user) {
+      console.log('No user, skipping fetchUserOrders');
+      return;
+    }
+    
+    console.log('Fetching user orders for user:', user);
+    setOrdersLoading(true);
+    
+    try {
+      // First test if we can access the API at all
+      console.log('Testing API connectivity...');
+      const testResponse = await apiService.testVertexOrders();
+      console.log('Test response:', testResponse);
+      
+      if (!testResponse || !testResponse.message || !testResponse.message.success) {
+        console.error('API connectivity test failed:', testResponse);
+        setUserOrders([]);
+        return;
+      }
+      
+      // Check if test response already has orders data
+      let response;
+      if (testResponse.message.orders && Array.isArray(testResponse.message.orders) && testResponse.message.orders.length > 0) {
+        console.log('Using orders from test response:', testResponse.message.orders);
+        response = testResponse.message.orders;
+      } else {
+        // If test passes, proceed with orders
+        response = await apiService.getVertexOrders();
+        console.log('Orders API response:', response);
+      }
+      
+      console.log('Response orders:', response);
+      console.log('Orders length:', response?.length);
+      
+      if (response && Array.isArray(response)) {
+        // Format the orders for display
+        const formattedOrders = response.map((order: any) => {
+          // Calculate time since creation
+          const creationDate = new Date(order.creation);
+          const now = new Date();
+          const timeDiff = now.getTime() - creationDate.getTime();
+          const days = Math.floor(timeDiff / (1000 * 60 * 60 * 24));
+          const hours = Math.floor((timeDiff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+          
+          let timeAgo = "الآن";
+          if (days > 0) {
+            timeAgo = `منذ ${days} يوم`;
+          } else if (hours > 0) {
+            timeAgo = `منذ ${hours} ساعة`;
+          }
+          
+          // Map status to Arabic and colors
+          const statusMap: { [key: string]: { text: string; color: string } } = {
+            "Draft": { text: "مسودة", color: "gray" },
+            "Submitted": { text: "مقدم", color: "blue" },
+            "In Progress": { text: "قيد التنفيذ", color: "blue" },
+            "Pending": { text: "قيد الانتظار", color: "yellow" },
+            "Pending approval": { text: "قيد الانتظار", color: "yellow" },
+            "Registered and Approved": { text: "مسجل ومعتمد", color: "blue" },
+            "In Production": { text: "قيد الإنتاج", color: "blue" },
+            "Ready for Packaging": { text: "جاهز للتعبئة", color: "green" },
+            "Finished Delivered": { text: "مكتمل", color: "green" },
+            "Cancelled": { text: "ملغي", color: "red" },
+            "Postponed": { text: "مؤجل", color: "orange" },
+            "Remake Case": { text: "إعادة صنع", color: "purple" },
+            "Case Rejected": { text: "مرفوض", color: "red" }
+          };
+          
+          const statusInfo = statusMap[order.order_status] || { text: order.order_status, color: "gray" };
+          
+          return {
+            name: order.name,
+            patient_name: order.patient_name,
+            order_status: order.order_status,
+            status_text: statusInfo.text,
+            status_color: statusInfo.color,
+            creation: order.creation,
+            time_ago: timeAgo,
+            total_amount: order.total_amount,
+            is_paid: order.is_paid
+          };
+        });
+        
+        setUserOrders(formattedOrders);
+        console.log('Orders formatted and set successfully:', formattedOrders);
+      } else {
+        console.error('Orders API error:', response);
+        // Temporary fallback - show sample data for testing
+        console.log('Using fallback sample data for testing');
+        const sampleOrders = [
+          {
+            name: "VO-001",
+            patient_name: "أحمد محمد",
+            order_status: "Pending approval",
+            status_text: "قيد الانتظار",
+            status_color: "yellow",
+            creation: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000), // 2 days ago
+            time_ago: "منذ يومين",
+            total_amount: 1500,
+            is_paid: false
+          },
+          {
+            name: "VO-002", 
+            patient_name: "فاطمة علي",
+            order_status: "In Production",
+            status_text: "قيد الإنتاج",
+            status_color: "blue",
+            creation: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000), // 1 day ago
+            time_ago: "منذ يوم",
+            total_amount: 2200,
+            is_paid: true
+          }
+        ];
+        setUserOrders(sampleOrders);
+      }
+    } catch (error) {
+      console.error('Error fetching user orders:', error);
+      setUserOrders([]);
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
+
+  // Fetch orders when user is authenticated
+  useEffect(() => {
+    if (user && !loading) {
+      fetchUserOrders();
+    }
+  }, [user, loading]);
+
+  const handleOrderCreated = (orderData?: any) => {
+    if (orderData) {
+      console.log('Order created successfully:', orderData);
+      // Refresh the orders list to show the new order
+      fetchUserOrders();
+    }
     setOrderFormData(null);
     setCurrentView('home');
   };
@@ -202,6 +364,7 @@ export default function HomeScreen({ onLogout }: HomeScreenProps) {
       <TeethSelectionPage 
         onBack={() => setCurrentView('newOrder')} 
         onNext={handleTeethSelectionNext}
+        onOrderCreated={handleOrderCreated}
         formData={orderFormData}
       />
     );
@@ -308,11 +471,21 @@ export default function HomeScreen({ onLogout }: HomeScreenProps) {
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-900">Vertex</h1>
-              <p className="text-sm text-gray-500">مرحباً بك</p>
+              <p className="text-sm text-gray-500">
+                {loading ? 'جاري التحميل...' : `مرحباً بك ${user?.full_name || user?.username || 'زائر'}`}
+              </p>
             </div>
           </div>
           
           <div className="flex items-center space-x-2 space-x-reverse">
+            {/* User Info Display */}
+            {user && !loading && (
+              <div className="text-right mr-3">
+                <p className="text-xs text-gray-600">{user.email}</p>
+                <p className="text-xs text-gray-500">{user.role?.[0]?.role || 'User'}</p>
+              </div>
+            )}
+            
             <Button 
               variant="outline" 
               size="sm"
@@ -406,6 +579,8 @@ export default function HomeScreen({ onLogout }: HomeScreenProps) {
           </div>
         </div>
 
+
+
         {/* Patient Search */}
         <Card className="mb-6">
           <CardContent className="p-4">
@@ -434,41 +609,86 @@ export default function HomeScreen({ onLogout }: HomeScreenProps) {
         {/* Current Orders Box */}
         <Card className="mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
           <CardHeader>
-            <CardTitle className="flex items-center space-x-2 space-x-reverse text-blue-700">
-              <FileText className="w-5 h-5" />
-              <span>الطلبات الحالية</span>
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center space-x-2 space-x-reverse text-blue-700">
+                <FileText className="w-5 h-5" />
+                <span>الطلبات الحالية</span>
+              </CardTitle>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={fetchUserOrders}
+                disabled={ordersLoading}
+                className="text-blue-600 hover:text-blue-700"
+              >
+                {ordersLoading ? (
+                  <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                ) : (
+                  <span>تحديث</span>
+                )}
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 bg-white rounded-lg border">
-                <div className="flex items-center space-x-3 space-x-reverse">
-                  <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse"></div>
-                  <div>
-                    <p className="font-semibold text-gray-900">VTX-123456</p>
-                    <p className="text-sm text-gray-600">أحمد محمد علي</p>
-                  </div>
-                </div>
-                <div className="text-left">
-                  <p className="text-sm font-medium text-blue-600">قيد التنفيذ</p>
-                  <p className="text-xs text-gray-500">منذ يومين</p>
+            {ordersLoading ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-center py-8">
+                  <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                  <span className="mr-3 text-gray-600">جاري تحميل الطلبات...</span>
                 </div>
               </div>
-              
-              <div className="flex items-center justify-between p-3 bg-white rounded-lg border">
-                <div className="flex items-center space-x-3 space-x-reverse">
-                  <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-                  <div>
-                    <p className="font-semibold text-gray-900">SHOP-789012</p>
-                    <p className="text-sm text-gray-600">محمد سالم</p>
+            ) : userOrders.length > 0 ? (
+              <div className="space-y-3">
+                {([...userOrders]
+                  .sort((a: any, b: any) => new Date(b.creation).getTime() - new Date(a.creation).getTime())
+                  .slice(0, 3)
+                ).map((order: any, index: number) => (
+                  <div key={order.name} className="flex items-center justify-between p-3 bg-white rounded-lg border">
+                    <div className="flex items-center space-x-3 space-x-reverse">
+                      <div className={`w-3 h-3 rounded-full ${
+                        order.status_color === 'blue' ? 'bg-blue-500 animate-pulse' :
+                        order.status_color === 'yellow' ? 'bg-yellow-500' :
+                        order.status_color === 'green' ? 'bg-green-500' :
+                        order.status_color === 'red' ? 'bg-red-500' :
+                        order.status_color === 'orange' ? 'bg-orange-500' :
+                        order.status_color === 'purple' ? 'bg-purple-500' :
+                        'bg-gray-500'
+                      }`}></div>
+                      <div>
+                        <p className="font-semibold text-gray-900">{order.name}</p>
+                        <p className="text-sm text-gray-600">{order.patient_name}</p>
+                        {order.total_amount && (
+                          <p className="text-xs text-gray-500">
+                            المبلغ: {formatIQD(order.total_amount)}
+                            {order.is_paid && <span className="text-green-600 mr-1">✓ مدفوع</span>}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-left">
+                      <p className={`text-sm font-medium ${
+                        order.status_color === 'blue' ? 'text-blue-600' :
+                        order.status_color === 'yellow' ? 'text-yellow-600' :
+                        order.status_color === 'green' ? 'text-green-600' :
+                        order.status_color === 'red' ? 'text-red-600' :
+                        order.status_color === 'orange' ? 'text-orange-600' :
+                        order.status_color === 'purple' ? 'text-purple-600' :
+                        'text-gray-600'
+                      }`}>
+                        {order.status_text}
+                      </p>
+                      <p className="text-xs text-gray-500">{order.time_ago}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="text-left">
-                  <p className="text-sm font-medium text-yellow-600">قيد الانتظار</p>
-                  <p className="text-xs text-gray-500">منذ ساعة</p>
-                </div>
+                ))}
               </div>
-            </div>
+            ) : (
+              <div className="text-center py-8">
+                <FileText className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                <p className="text-gray-500">لا توجد طلبات حالية</p>
+                <p className="text-xs text-gray-400 mt-1">اضغط على تحديث لتحميل الطلبات</p>
+              </div>
+            )}
             
             <Button 
               onClick={handleOrdersClick}
